@@ -146,7 +146,37 @@ input[type=text]{font:inherit;padding:8px 10px;border:1px solid var(--rule);bord
 .sumhead{display:grid;gap:2px}
 .sumk{font-family:var(--f-display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:var(--good)}
 .sumname{font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
-.sumtab td{white-space:nowrap}
+.sumtab td{white-space:nowrap}.sumtab td:nth-child(2){white-space:normal}
+html.review body{padding:6px}
+html.review header,html.review aside,html.review footer,html.review .fact,html.review .demo-note{display:none!important}
+html.review .layout{grid-template-columns:minmax(0,1fr)}
+/* ---- straightforward runs: one wrong click ends a run, steps, pop-ups, summary box ---- */
+.result.miss{color:var(--bar-warn)}
+.bar .result.perfect{color:#86DDAC}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;padding:10px;border:1px solid var(--rule);border-radius:8px}
+.step>div{display:grid;gap:6px;min-width:0}
+.step b{font-size:15px;line-height:1.3}
+.step.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.step.done{border-color:var(--good)}
+.sn{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--rule);color:var(--ink)}
+.step.cur .sn{background:var(--accent);color:var(--accent-ink)}
+.step.done .sn{background:var(--good);color:var(--panel)}
+.step .dots{gap:6px;flex-wrap:wrap}.step .dot{width:26px;height:26px}
+.step .rvlist{gap:0}.step .rvlist li{padding:5px 0}
+.step .btn{justify-self:start}
+.modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:60px 16px 24px;background:rgba(10,17,21,.62);overflow-y:auto}
+.modal.opaque{background:var(--page);align-items:flex-start}
+.mbox{width:100%;max-width:560px;margin:auto;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:14px;padding:22px 22px 20px;box-shadow:0 14px 40px rgba(0,0,0,.3);display:grid;gap:12px}
+.modal.opaque .mbox{margin:0 auto;border:2px solid var(--good);box-shadow:none}
+.mtitle{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,4vw,34px);line-height:1.1;margin:0}
+.mtext{font-size:17px;line-height:1.45;margin:0}
+.btn.big{font-size:17px;padding:12px 20px;justify-self:start}
+.mclose{position:fixed;top:12px;right:12px;z-index:201;width:42px;height:42px;border-radius:50%;border:1px solid var(--rule);background:var(--panel);color:var(--ink);font-size:18px;line-height:1;cursor:pointer}
+.sumnote{font-weight:700;font-size:16px;margin:0}
+.mbox .sumtab td{white-space:nowrap;padding:5px 8px 5px 0}.mbox .sumtab td:first-child{white-space:normal}
+@media (max-width:480px){.mbox{padding:16px 14px}.mbox .sumtab{font-size:12.5px}.mbox .sumtab td{padding:4px 6px 4px 0}}
+html.review .modal{display:none!important}
 footer{font-size:13px;color:var(--muted);max-width:75ch}
 @media (prefers-reduced-motion: reduce){.pin.wrong .mk,.area.wrong{animation:none}.toast{transition:none}}
 </style>
@@ -170,21 +200,22 @@ footer{font-size:13px;color:var(--muted);max-width:75ch}
           <button type="button" id="zfit" aria-label="Show whole map" style="font-size:14px">⤢</button>
         </div>
       </div>
-      <div class="maphint"><span>Click anywhere inside a borough, island, or body of water. Bridges and airports have symbols. Scroll or pinch to zoom, drag to move; the small islands are easier to hit zoomed in.</span><span>Three wrong clicks reveals the answer.</span></div>
+      <div class="maphint"><span>Click anywhere inside a borough, island, or body of water. Bridges and airports have symbols. Scroll or pinch to zoom, drag to move; the small islands are easier to hit zoomed in.</span><span>One wrong click ends the run. Every run must be perfect.</span></div>
     </section>
 
     <aside>
       <section class="card" id="progressCard"></section>
       <section class="card" id="completeCard" hidden></section>
       <section class="card">
-        <h2>Your attempts</h2>
+        <h2>Your perfect runs</h2>
         <div class="histwrap" id="history"></div>
         <div class="row" id="resetRow"></div>
       </section>
     </aside>
   </div>
 
-  <footer>Shorelines: borough boundaries clipped to the shoreline from the NYC Department of City Planning; New Jersey, Westchester, and Nassau from the U.S. Census Bureau's 2022 cartographic boundary files (1:500,000, clipped to the shoreline), so their shores are drawn more simply than the city's. Dashed lines mark where one body of water ends and the next begins. Progress is saved in this browser only.</footer>
+  <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-label="Map quiz"><button type="button" class="mclose" id="mClose" aria-label="Close">✕</button><div class="mbox" id="mbox"></div></div>
+<footer>Shorelines: borough boundaries clipped to the shoreline from the NYC Department of City Planning; New Jersey, Westchester, and Nassau from the U.S. Census Bureau's 2022 cartographic boundary files (1:500,000, clipped to the shoreline), so their shores are drawn more simply than the city's. Dashed lines mark where one body of water ends and the next begins. Progress is saved in this browser only.</footer>
 </div>
 
 <script>
@@ -222,6 +253,11 @@ var PLACES=DEF.map(function(a,i){var p=px(a[2],a[3]);return {i:i,name:a[0],kind:
   marker:a[1]==="bridge"||a[1]==="air",area:a[1]==="boro"||a[1]==="water"||a[1]==="isle"};});
 // QUIZ stays "NYC28" so completion codes issued before the rebuild still check out.
 var N=PLACES.length, NEED=6, QUIZ="NYC28";
+var REVIEW=!!window.MAPQUIZ_REVIEW;
+var REVIEWS=[];
+function reviewsLeft(){return [];}
+function openReview(){}
+function closeReview(){}
 
 var NS="http://www.w3.org/2000/svg";
 var PLANE="M0,-9.5C1.1,-9.5 1.5,-8.4 1.5,-6.8L1.5,-2.2L9.5,2.4L9.5,4.6L1.5,2.3L1.5,6.1L3.8,7.9L3.8,9.4L0,8.4L-3.8,9.4L-3.8,7.9L-1.5,6.1L-1.5,2.3L-9.5,4.6L-9.5,2.4L-1.5,-2.2L-1.5,-6.8C-1.5,-8.4 -1.1,-9.5 0,-9.5Z";
@@ -275,8 +311,8 @@ var labEls=PLACES.map(function(p){var t=el("text",{"class":"lab"},gLabs);t.textC
 
 // ---------- storage ----------
 var KEY="nyc28-progress-v1";
-function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||"null");if(v&&Array.isArray(v.runs)){if(v.voice===undefined)v.voice=true;return v;}}catch(e){}return {runs:[],name:"",voice:true};}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
+function load(){if(REVIEW)return {runs:[],name:"",voice:true};try{var v=JSON.parse(localStorage.getItem(KEY)||"null");if(v&&Array.isArray(v.runs)){if(v.voice===undefined)v.voice=true;return v;}}catch(e){}return {runs:[],name:"",voice:true};}
+function save(){if(REVIEW)return;try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
 var store=load();
 // Only perfect runs of the current quiz count toward the six.
 function perfectCount(){return store.runs.filter(function(r){return r.correct===N&&r.total===N;}).length;}
@@ -287,6 +323,8 @@ var timer=null;
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function fmt(ms){var s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
 function start(){
+  if(!REVIEW&&perfectCount()>=NEED){renderAll();return;}
+  closeModal();S.missed=null;
   hideCard();S.final=cardsActive();S.paused=false;S.mode="run";S.order=shuffle(PLACES.map(function(p){return p.i;}));S.idx=0;S.correct=0;S.tries=0;S.flawed=false;S.status={};S.t0=performance.now();S.ms=0;S.showLabels=false;S.peek=null;
   clearInterval(timer);timer=setInterval(function(){if(S.paused)return;S.ms=performance.now()-S.t0;var t=document.getElementById("clock");if(t)t.textContent=fmt(S.ms);},250);
   renderAll();
@@ -327,9 +365,7 @@ function pick(i){
     if(PLACES[i].air)takeoff(i);
     advance();
   } else {
-    S.tries++;S.flawed=true;flash(i);
-    if(S.tries>=3){S.status[target]="miss";toast("That one is marked in red",true);advance();}
-    else{toast("Not quite",true);renderBar();}
+    S.status[target]="miss";flash(i);fail(target);
   }
 }
 function advance(){
@@ -341,7 +377,7 @@ function advance(){
 // ---------- cards over the map (turned off; the quiz has no pop-up cards) ----------
 var CARDS_ON=false;
 var CARDS=[];
-function cardsActive(){return CARDS_ON&&perfectCount()===NEED-1;}
+function cardsActive(){return CARDS_ON&&!REVIEW&&perfectCount()===NEED-1;}
 var cardTimer=null;
 function queueCard(k){
   S.paused=true;S.pauseT=performance.now();
@@ -362,6 +398,8 @@ function finish(){
   clearInterval(timer);S.ms=performance.now()-S.t0;
   var run={at:Date.now(),correct:S.correct,total:N,ms:Math.round(S.ms)};
   store.runs.push(run);save();S.last=run;S.mode="result";renderAll();
+  if(!REVIEW&&perfectCount()===NEED)setTimeout(afterSix,700);
+  if(REVIEW)reviewDone(run);
 }
 
 // ---------- view / zoom ----------
@@ -485,7 +523,7 @@ function sizeMarks(){
 }
 function renderPlaces(){
   PLACES.forEach(function(p){
-    var st=S.mode==="run"||S.mode==="result"?(S.status[p.i]||""):"";
+    var st=S.mode==="run"||S.mode==="result"||S.mode==="failed"?(S.status[p.i]||""):"";
     var c=pinEls[p.i];if(c)c.setAttribute("class","pin"+(st?" "+st:""));
     var a=areaEls[p.i];if(a)a.setAttribute("class",a.getAttribute("data-cls")+(st?" "+st:""));
     var show=!!st||S.showLabels&&S.mode!=="run"||(S.mode!=="run"&&S.peek===p.i);
@@ -493,70 +531,102 @@ function renderPlaces(){
   });
 }
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+var QTITLE=(document.querySelector("header h1")||{textContent:""}).textContent.trim();
+var QSHORT=QTITLE.replace(/ Map Quiz$/,"");
+function perfectRuns(){return store.runs.filter(function(r){return r.correct===N&&r.total===N;});}
+function dtFmt(t){var d=new Date(t);return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});}
 function renderBar(){
-  var b=document.getElementById("bar"),pc=perfectCount();
+  var b=document.getElementById("bar"),pc=perfectCount(),fl=document.getElementById("flaw");if(fl)fl.hidden=true;
   if(S.mode==="run"){
-    var answered=S.idx,pct=answered?Math.round(S.correct/answered*100):100;
-    b.innerHTML='<div class="grow"><span class="lbl">Click on</span><span class="target'+(PLACES[current()].name.length>24?' long':'')+'">'+esc(PLACES[current()].name)+'</span>'+'<span class="stat"><span>tries</span> '+(3-S.tries)+'</span></div>'+
-      '<span class="stat">'+answered+'<span>/'+N+'</span> · '+pct+'%</span><span class="stat" id="clock">'+fmt(S.ms)+'</span>'+
-      '<button type="button" class="btn ghost" id="restartBtn">Restart</button>'+
-      '<button type="button" class="btn ghost" id="quitBtn">Quit</button>';
-    document.getElementById("quitBtn").onclick=quit;
-    document.getElementById("restartBtn").onclick=start;
-    var fl=document.getElementById("flaw");fl.hidden=!S.flawed;
-  } else {
-    document.getElementById("flaw").hidden=true;
-    var msg;
-    if(S.mode==="result"&&S.last){
-      var pr=S.last.correct===N,score=Math.round(S.last.correct/N*100);
-      msg='<span class="result'+(pr?' perfect':'')+'">'+score+'% in '+fmt(S.last.ms)+(pr?' · Perfect run saved ('+Math.min(pc,NEED)+' of '+NEED+')':' · Saved. Only 100% runs count.')+'</span>';
-    } else msg='<span class="lbl">'+(pc>=NEED?'Assignment complete':'Ready')+'</span>';
-    b.innerHTML='<div class="grow">'+msg+'</div><label class="toggle"><input type="checkbox" id="labTog"'+(S.showLabels?' checked':'')+'> Study labels</label>'+
-      '<button type="button" class="btn" id="startBtn">'+(store.runs.length?'Start attempt '+(store.runs.length+1):'Start quiz')+'</button>';
-    document.getElementById("startBtn").onclick=start;
-    document.getElementById("labTog").onchange=function(e){S.showLabels=e.target.checked;renderPlaces();};
+    b.innerHTML='<div class="grow"><span class="lbl">Click on</span><span class="target'+(PLACES[current()].name.length>24?' long':'')+'">'+esc(PLACES[current()].name)+'</span></div>'+
+      '<span class="stat">'+S.idx+'<span>/'+N+'</span></span><span class="stat" id="clock">'+fmt(S.ms)+'</span>'+
+      '<button type="button" class="btn ghost" id="restartBtn">Restart</button><button type="button" class="btn ghost" id="quitBtn">Quit</button>';
+    document.getElementById("quitBtn").onclick=quit;document.getElementById("restartBtn").onclick=start;return;
   }
+  var msg,btn=null,act=start,tog=true;
+  var missed=S.mode==="failed"&&S.missed!=null?'<span class="result miss">Missed! That was '+esc(PLACES[S.missed].name)+'.</span> ':'';
+  if(REVIEW){
+    if(S.mode==="result"&&S.last){msg='<span class="result perfect">Perfect! '+fmt(S.last.ms)+' · Done ✓</span>';tog=false;}
+    else if(S.mode==="failed"){msg=missed+'<span class="lbl">Start this map over.</span>';btn='Start over';}
+    else{msg='<span class="lbl">One perfect run needed</span>';btn='Start';}
+  } else if(pc>=NEED){
+    var left=reviewsLeft();tog=false;
+    if(left.length){msg='<span class="result perfect">Six perfect runs done ✓</span> <span class="lbl">Next: earlier maps</span>';btn='Start '+left[0].short+' review';act=function(){openReview(left[0].id);};}
+    else{msg='<span class="result perfect">Assignment complete ✓</span>';btn='Show my summary';act=showSummary;}
+  } else if(S.mode==="failed"){msg=missed;btn='Start over: perfect run '+(pc+1)+' of '+NEED;}
+  else if(S.mode==="result"&&S.last){msg='<span class="result perfect">Perfect! Run '+pc+' of '+NEED+' saved · '+fmt(S.last.ms)+'</span>';btn='Start perfect run '+(pc+1)+' of '+NEED;}
+  else{msg='<span class="lbl">Perfect runs: '+pc+' of '+NEED+'</span>';btn='Start perfect run '+(pc+1)+' of '+NEED;}
+  b.innerHTML='<div class="grow">'+msg+'</div>'+(tog?'<label class="toggle"><input type="checkbox" id="labTog"'+(S.showLabels?' checked':'')+'> Study labels</label>':'')+(btn?'<button type="button" class="btn" id="startBtn">'+esc(btn)+'</button>':'');
+  if(btn)document.getElementById("startBtn").onclick=act;
+  if(tog)document.getElementById("labTog").onchange=function(e){S.showLabels=e.target.checked;renderPlaces();};
 }
 function renderSide(){
-  var pc=perfectCount(),shown=Math.min(pc,NEED),dots="";
+  if(REVIEW)return;
+  var pc=perfectCount(),shown=Math.min(pc,NEED),left=reviewsLeft(),fin=pc>=NEED&&!left.length,dots="",n=2;
   for(var i=0;i<NEED;i++)dots+='<span class="dot'+(i<shown?' on':'')+'" aria-hidden="true">'+(i+1)+'</span>';
-  document.getElementById("progressCard").innerHTML='<h2>Progress</h2><div class="row"><span class="count">'+shown+' of '+NEED+'</span><span class="small">perfect runs</span></div><div class="dots">'+dots+'</div>'+
-    '<p class="small">'+(pc>=NEED?'All six done! Take a screenshot of the Completed box and upload it to Brightspace.':(NEED-pc)+' more perfect '+(NEED-pc===1?'run':'runs')+' to finish. Runs under 100% are saved but don\'t count.')+'</p>';
-  var h=document.getElementById("history");
-  if(!store.runs.length){h.innerHTML='<p class="small">No attempts yet. Each finished attempt appears here automatically.</p>';}
-  else{
-    var rows=store.runs.map(function(r,i){return {r:r,n:i+1};}).reverse().map(function(o){var r=o.r,d=new Date(r.at);
-      return '<tr><td>'+o.n+'</td><td>'+d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+' '+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})+'</td><td class="mono">'+Math.round(r.correct/r.total*100)+'%</td><td class="mono">'+fmt(r.ms)+'</td></tr>';}).join("");
-    h.innerHTML='<table><thead><tr><th>#</th><th>When</th><th>Score</th><th>Time</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  var steps='<li class="step '+(pc>=NEED?'done':'cur')+'"><span class="sn">'+(pc>=NEED?'✓':'1')+'</span><div><b>Six perfect runs</b><div class="dots">'+dots+'</div><span class="small">'+shown+' of '+NEED+' done. One wrong click ends a run.</span></div></li>';
+  if(REVIEWS.length){
+    var st=pc<NEED?'':(left.length?'cur':'done');
+    steps+='<li class="step '+st+'"><span class="sn">'+(st==='done'?'✓':n)+'</span><div><b>Earlier maps</b><span class="small">One perfect run of each'+(pc<NEED?', after your six runs':'')+'.</span><ul class="rvlist">'+
+      REVIEWS.map(function(r){var d=store.reviews[r.id];return '<li><span class="rvname">'+esc(r.short)+'</span>'+(d?'<span class="rvok">Done ✓</span>':(pc>=NEED?'<button type="button" class="btn" data-rv="'+r.id+'">Start</button>':''))+'</li>';}).join("")+'</ul></div></li>';
+    n++;
   }
+  steps+='<li class="step '+(fin?'cur':'')+'"><span class="sn">'+n+'</span><div><b>Screenshot your summary</b><span class="small">Then upload it to Brightspace.</span>'+(fin?'<button type="button" class="btn" id="sumBtn">Show my summary</button>':'')+'</div></li>';
+  document.getElementById("progressCard").innerHTML='<h2>Your steps</h2><ol class="steps">'+steps+'</ol>';
+  Array.prototype.forEach.call(document.querySelectorAll("#progressCard [data-rv]"),function(x){x.onclick=function(){openReview(x.getAttribute("data-rv"));};});
+  var sb=document.getElementById("sumBtn");if(sb)sb.onclick=showSummary;
+  var cc=document.getElementById("completeCard");if(cc){cc.hidden=true;cc.innerHTML="";}
+  var h=document.getElementById("history"),pr=perfectRuns();
+  if(!pr.length)h.innerHTML='<p class="small">No perfect runs yet. Each one appears here.</p>';
+  else h.innerHTML='<table><thead><tr><th>#</th><th>When</th><th>Time</th></tr></thead><tbody>'+pr.map(function(r,k){var d=new Date(r.at);
+    return '<tr><td>'+(k+1)+'</td><td>'+d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+' '+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})+'</td><td class="mono">'+fmt(r.ms)+'</td></tr>';}).reverse().join("")+'</tbody></table>';
   var rr=document.getElementById("resetRow");
   if(store.runs.length){
-    if(S.confirmReset){rr.innerHTML='<span class="small">Erase all '+store.runs.length+' attempts in this browser?</span><button type="button" class="btn" id="rYes">Erase</button><button type="button" class="btn quiet" id="rNo">Keep</button>';
-      document.getElementById("rYes").onclick=function(){store={runs:[],name:"",voice:store.voice};save();S.confirmReset=false;S.mode="idle";S.last=null;renderAll();};
+    if(S.confirmReset){rr.innerHTML='<span class="small">Erase all your progress on this quiz in this browser?</span><button type="button" class="btn" id="rYes">Erase</button><button type="button" class="btn quiet" id="rNo">Keep</button>';
+      document.getElementById("rYes").onclick=function(){store={runs:[],name:"",reviews:{},voice:store.voice};save();closeReview();S.confirmReset=false;S.mode="idle";S.last=null;renderAll();};
       document.getElementById("rNo").onclick=function(){S.confirmReset=false;renderSide();};}
     else{rr.innerHTML='<button type="button" class="btn quiet" id="rAsk">Reset progress</button>';document.getElementById("rAsk").onclick=function(){S.confirmReset=true;renderSide();};}
   } else rr.innerHTML="";
-  var cc=document.getElementById("completeCard");
-  if(pc>=NEED){
-    cc.hidden=false;cc.classList.add("done");
-    var six=store.runs.filter(function(r){return r.correct===N&&r.total===N;}).slice(0,NEED);
-    var when=function(t,o){return new Date(t).toLocaleDateString(undefined,o);};
-    var tm=function(t){return new Date(t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});};
-    if(!store.name){
-      cc.innerHTML='<h2>Completed</h2><p class="small">Type your full name as it appears in Brightspace. Your name and your six perfect runs will appear here for you to screenshot.</p>'+
-        '<div class="field"><label for="stuName">Your full name</label><input type="text" id="stuName" autocomplete="name" value="'+esc(store.name||"")+'"></div>'+
-        '<button type="button" class="btn" id="nameBtn">Show my summary</button>';
-      var go=function(){var v=document.getElementById("stuName").value.trim();if(!/[A-Za-z\u00C0-\u024F]/.test(v)){document.getElementById("stuName").focus();return;}store.name=v;save();renderSide();};
-      document.getElementById("nameBtn").onclick=go;
-      document.getElementById("stuName").addEventListener("keydown",function(e){if(e.key==="Enter")go();});
-    } else {
-      var rows=six.map(function(r,i){return '<tr><td>'+(i+1)+'</td><td>'+when(r.at,{month:"short",day:"numeric",year:"numeric"})+', '+tm(r.at)+'</td><td class="mono">100%</td><td class="mono">'+fmt(r.ms)+'</td></tr>';}).join("");
-      cc.innerHTML='<div class="sumhead"><span class="sumk">NYC Map Quiz · Completed</span><span class="sumname">'+esc(store.name)+'</span>'+
-        '<span class="small">Finished '+when(six[NEED-1].at,{weekday:"long",month:"long",day:"numeric",year:"numeric"})+'</span></div>'+
-        '<table class="sumtab"><thead><tr><th>Run</th><th>Date and time</th><th>Score</th><th>Time</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-        '<p class="small">Take a screenshot of this box and upload it to the NYC Map Quiz assignment in Brightspace.</p>';
-    }
-  } else {cc.hidden=true;cc.innerHTML="";}
+}
+// ---------- pop-ups and the summary box ----------
+function modal(html,opaque){var m=document.getElementById("modal");if(!m)return;document.getElementById("mbox").innerHTML=html;m.classList.toggle("opaque",!!opaque);m.hidden=false;m.scrollTop=0;var f=m.querySelector(".mbox input,.mbox .btn");if(f)f.focus({preventScroll:true});}
+function closeModal(){var m=document.getElementById("modal");if(m)m.hidden=true;}
+if(document.getElementById("mClose"))document.getElementById("mClose").onclick=closeModal;
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeModal();});
+function showStep(title,text,btn,go){
+  modal('<h2 class="mtitle">'+title+'</h2><p class="mtext">'+text+'</p><button type="button" class="btn big" id="mGo">'+esc(btn)+'</button>');
+  document.getElementById("mGo").onclick=function(){closeModal();go();};
+}
+function fail(t){clearInterval(timer);S.ms=performance.now()-S.t0;S.mode="failed";S.missed=t;toast("Missed!",true);renderAll();}
+function afterSix(){
+  if(REVIEW)return;var left=reviewsLeft();
+  if(!REVIEWS.length){showStep("Great job! Six perfect runs on "+esc(QSHORT)+".","That's the whole assignment. Type your name to see your summary, then take one screenshot of it and upload it to Brightspace.","Show my summary",showSummary);return;}
+  if(!left.length){allDone();return;}
+  var t=REVIEWS.length===1?"Now let's review the earlier map you've taken: one perfect run of "+esc(REVIEWS[0].short)+".":"Now let's review the earlier maps you've taken: one perfect run of each, one at a time. First up: "+esc(left[0].short)+".";
+  showStep("Great job! Six perfect runs on "+esc(QSHORT)+".",t,"Start "+left[0].short+" review",function(){openReview(left[0].id);});
+}
+function afterReview(r){
+  var left=reviewsLeft();
+  if(left.length)showStep("Nice work! "+esc(r.short)+" review done.","Next: "+esc(left[0].short)+".","Start "+left[0].short+" review",function(){openReview(left[0].id);});
+  else allDone();
+}
+function allDone(){showStep("All done! You've finished the "+esc(QSHORT)+" assignment.","Type your name to see your summary. Then take one screenshot of the summary box and upload it to Brightspace.","Show my summary",showSummary);}
+function showSummary(){
+  if(!store.name){
+    modal('<h2 class="mtitle">Your summary</h2><p class="mtext">Type your full name as it appears in Brightspace.</p><div class="field"><label for="stuName">Your full name</label><input type="text" id="stuName" autocomplete="name"></div><button type="button" class="btn big" id="nameBtn">Show my summary</button>',true);
+    var go=function(){var v=document.getElementById("stuName").value.trim();if(!/[A-Za-z\u00C0-\u024F]/.test(v)){document.getElementById("stuName").focus();return;}store.name=v;save();renderSide();showSummary();};
+    document.getElementById("nameBtn").onclick=go;document.getElementById("stuName").addEventListener("keydown",function(e){if(e.key==="Enter")go();});
+    return;
+  }
+  var six=perfectRuns().slice(0,NEED);if(six.length<NEED)return;
+  var last=six[NEED-1].at;REVIEWS.forEach(function(r){var d=store.reviews[r.id];if(d)last=Math.max(last,d.at);});
+  var dts=function(t){var d=new Date(t);return d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});};
+  var rows=six.map(function(r,i){return '<tr><td>Run '+(i+1)+'</td><td>'+dts(r.at)+'</td><td class="mono">'+fmt(r.ms)+'</td></tr>';}).join("");
+  var rv=REVIEWS.map(function(r,k){var d=store.reviews[r.id]||{};return '<tr class="'+(k?'':'rvfirst')+'"><td>'+esc(r.short)+'</td><td>'+(d.at?dts(d.at):'')+'</td><td class="mono">'+(d.ms!=null?fmt(d.ms):'')+'</td></tr>';}).join("");
+  modal('<div class="sumhead"><span class="sumk">'+esc(QTITLE)+' · Completed</span><span class="sumname">'+esc(store.name)+'</span>'+
+    '<span class="small">Finished '+new Date(last).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"})+' · every run 100%</span></div>'+
+    '<table class="sumtab"><thead><tr><th>'+(REVIEWS.length?'Map':'Run')+'</th><th>Date and time</th><th>Time</th></tr></thead><tbody>'+rows+rv+'</tbody></table>'+
+    '<p class="sumnote">Screenshot this entire box and upload it to Brightspace.</p>',true);
 }
 function renderAll(){renderBar();renderPlaces();renderSide();}
 
@@ -566,7 +636,21 @@ var toastT=null;
 function toast(msg,bad){var t=document.getElementById("toast");t.textContent=msg;t.classList.toggle("bad",!!bad);t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("show");},bad?1100:800);}
 
 window.addEventListener("resize",sizeMarks);
-setView(view);renderAll();
+// ---------- review mode: this quiz running inside a later quiz's page ----------
+// The later quiz loads this page in a frame with MAPQUIZ_REVIEW set. Nothing is saved here; a perfect run
+// is reported to the page around it, which records it.
+function reviewPost(m){try{parent.postMessage(m,"*");}catch(e){}}
+function reviewSetup(){
+  if(!REVIEW)return;
+  document.documentElement.classList.add("review");
+  var wrap=document.querySelector(".wrap"),lastH=0;
+  function tell(){var h=Math.ceil(wrap.getBoundingClientRect().height)+20;if(Math.abs(h-lastH)>2){lastH=h;reviewPost({type:"mapquiz-height",quiz:QUIZ,h:h});}}
+  if(window.ResizeObserver)new ResizeObserver(tell).observe(wrap);
+  window.addEventListener("load",tell);tell();
+}
+function reviewDone(run){reviewPost({type:"mapquiz-review",quiz:QUIZ,run:run});}
+
+reviewSetup();setView(view);renderAll();
 })();
 </script>
 
